@@ -1,0 +1,67 @@
+pipeline {
+    agent any
+    
+    environment {
+        SONARQUBE_ENV='sonar'
+        DOCKER_HUB_ACCESS_TOKEN= credentials('dockerhub_id')
+        DOCKER_REPO = 'kanalsai'
+        IMAGE_NAME='devops'
+    }
+    tools {
+        maven 'Maven 3.9.16'
+    }
+
+    stages {
+
+        stage('Git Checkout') {
+            steps {
+                 git branch: 'main', credentialsId: 'github', url: 'https://github.com/saikanal/mvnbuld.git'
+            }
+        }
+        stage('Build with Maven') {
+            steps {
+                sh 'java -version'
+                sh 'mvn clean package'
+            }        
+        }
+       stage('Sonar Analysis') {
+            steps {
+                withSonarQubeEnv("${SONARQUBE_ENV}") {
+                    sh 'mvn sonar:sonar'
+                }
+            }
+        }
+       stage('DOCKER IMAGE BUILD & PUSH') {
+    steps {
+        withCredentials([
+            string(credentialsId: 'dockerhub_id', variable: 'DOCKER_HUB_ACCESS_TOKEN')
+        ]) {
+            script {
+                def imageTag = "${DOCKER_REPO}/${IMAGE_NAME}:testapp_${BUILD_NUMBER}"
+
+                sh """
+                    docker login -u kanalsai -p \$DOCKER_HUB_ACCESS_TOKEN
+                    docker build -t ${imageTag} .
+                    docker push ${imageTag}
+                """
+            }
+        }
+    }
+}
+
+        stage('Start Docker app') {
+    steps {
+        script {
+            def imageTag = "${DOCKER_REPO}/${IMAGE_NAME}:testapp_${BUILD_NUMBER}"
+
+            sh """
+                docker run -d \
+                  --name TestDockerapp \
+                  -p 8050:8080 \
+                  ${imageTag}
+            """
+        }
+    }
+}
+    }
+}
