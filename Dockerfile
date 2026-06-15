@@ -13,6 +13,6 @@ WORKDIR /usr/app
 
 COPY --from=build /usr/src/app/target/demo-0.0.1-SNAPSHOT.jar app.jar
 
-EXPOSE 8080
+EXPOSE 8050
 
 CMD ["java","-jar","app.jar"]
